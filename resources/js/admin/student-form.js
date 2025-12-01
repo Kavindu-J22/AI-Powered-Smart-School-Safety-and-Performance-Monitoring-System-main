@@ -387,7 +387,7 @@ function handleFormSubmit(event) {
     // Store the form for later submission
     studentFormData = event.target;
 
-    // Validate form before showing modal
+    // Validate form before submission
     if (!studentFormData.checkValidity()) {
         studentFormData.reportValidity();
         return;
@@ -398,8 +398,8 @@ function handleFormSubmit(event) {
         return;
     }
 
-    // Show NFC modal
-    showNFCModal();
+    // Submit the form directly (NFC functionality disabled)
+    submitStudentFormDirectly();
 }
 
 // DOM Content Loaded event
@@ -554,6 +554,10 @@ function loadClassesByGrade(gradeLevel) {
             const option = document.createElement("option");
             option.value = schoolClass.id;
             option.textContent = `${schoolClass.class_name} (Grade ${schoolClass.grade_level})`;
+            // Pre-select if editing and matches selectedClassId
+            if (window.selectedClassId && window.selectedClassId == schoolClass.id) {
+                option.selected = true;
+            }
             classSelect.appendChild(option);
         });
     }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\UserType;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\Management\ParentController;
 use App\Http\Controllers\Admin\Management\SchoolClassController;
@@ -15,14 +16,28 @@ use App\Http\Controllers\Admin\PlaceholderController;
 use App\Http\Controllers\Admin\ProfileController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\Setup\SettingsController as SetupSettingsController;
+use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
+use App\Http\Controllers\Student\HomeworkController as StudentHomeworkController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Route;
 
 Auth::routes(['register' => true, 'verify' => false]);
 
+// Home route - redirect based on user type
 Route::get('/', function () {
-    return Redirect::to('/admin/dashboard/');
+    if (Auth::check()) {
+        $user = Auth::user();
+        // usertype is cast to UserType enum
+        return match ($user->usertype) {
+            UserType::STUDENT => Redirect::to('/student/dashboard'),
+            UserType::TEACHER => Redirect::to('/teacher/dashboard'),
+            UserType::PARENT => Redirect::to('/parent/dashboard'),
+            UserType::SECURITY => Redirect::to('/security/dashboard'),
+            default => Redirect::to('/admin/dashboard'),
+        };
+    }
+    return Redirect::to('/login');
 });
 
 Route::middleware(['auth'])->group(function () {
@@ -155,12 +170,66 @@ Route::middleware(['auth'])->group(function () {
                 Route::delete('/{mark}', 'destroy')->name('destroy');
                 Route::get('/student/details', 'getStudentDetails')->name('student.details');
             });
+
+            // Lesson Management
+            Route::prefix('lessons')->name('lessons.')->controller(\App\Http\Controllers\Admin\Management\LessonController::class)->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('/create', 'create')->name('create');
+                Route::post('/', 'store')->name('store');
+                Route::get('/{lesson}', 'show')->name('show');
+                Route::get('/{lesson}/edit', 'edit')->name('edit');
+                Route::put('/{lesson}', 'update')->name('update');
+                Route::delete('/{lesson}', 'destroy')->name('destroy');
+                Route::get('/by-subject/{subject}', 'getBySubject')->name('by-subject');
+            });
+
+            // Homework Management
+            Route::prefix('homework')->name('homework.')->controller(\App\Http\Controllers\Admin\Management\HomeworkController::class)->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('/dashboard', 'dashboard')->name('dashboard');
+                Route::get('/create', 'create')->name('create');
+                Route::post('/', 'store')->name('store');
+                Route::get('/{homework}', 'show')->name('show');
+                Route::get('/{homework}/edit', 'edit')->name('edit');
+                Route::put('/{homework}', 'update')->name('update');
+                Route::post('/generate-questions', 'generateQuestions')->name('generate-questions');
+                Route::post('/schedule-weekly', 'scheduleWeekly')->name('schedule-weekly');
+                Route::post('/{homework}/assign', 'assignToStudents')->name('assign');
+
+                // Submissions
+                Route::get('/{homework}/submissions', [\App\Http\Controllers\Admin\Management\HomeworkSubmissionController::class, 'index'])->name('submissions.index');
+                Route::get('/submissions/{submission}', [\App\Http\Controllers\Admin\Management\HomeworkSubmissionController::class, 'show'])->name('submissions.show');
+                Route::post('/submissions/{submission}/submit', [\App\Http\Controllers\Admin\Management\HomeworkSubmissionController::class, 'submit'])->name('submissions.submit');
+                Route::post('/{homework}/batch-grade', [\App\Http\Controllers\Admin\Management\HomeworkSubmissionController::class, 'batchGrade'])->name('batch-grade');
+                Route::post('/evaluate-answer', [\App\Http\Controllers\Admin\Management\HomeworkSubmissionController::class, 'evaluateAnswer'])->name('evaluate-answer');
+            });
+
+            // Performance Tracking
+            Route::prefix('performance')->name('performance.')->controller(\App\Http\Controllers\Admin\Management\PerformanceController::class)->group(function () {
+                Route::get('/', 'dashboard')->name('dashboard');
+                Route::get('/student/{student}', 'studentPerformance')->name('student');
+                Route::get('/class/{class}', 'classPerformance')->name('class');
+                Route::post('/trends', 'trends')->name('trends');
+                Route::post('/heatmap', 'heatmap')->name('heatmap');
+                Route::post('/weak-areas', 'weakAreas')->name('weak-areas');
+            });
+
+            // Monthly Reports
+            Route::prefix('reports')->name('reports.')->controller(\App\Http\Controllers\Admin\Management\MonthlyReportController::class)->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('/{report}', 'show')->name('show');
+                Route::post('/generate-class', 'generateForClass')->name('generate-class');
+                Route::post('/generate-student', 'generateForStudent')->name('generate-student');
+                Route::post('/send-to-parents', 'sendToParents')->name('send-to-parents');
+                Route::post('/{report}/acknowledge', 'markAcknowledged')->name('acknowledge');
+                Route::get('/{report}/download', 'downloadPdf')->name('download');
+                Route::get('/statistics', 'statistics')->name('statistics');
+            });
         });
 
         // Placeholder routes for features in development
         Route::controller(PlaceholderController::class)->group(function () {
-            // Academic Operations
-            Route::get('assignments', 'assignments')->name('assignments.index');
+            // Academic Operations - Homework is now implemented above
             Route::get('grades', 'grades')->name('grades.index');
             // Route::get('attendance', 'attendance')->name('attendance.index'); // Removed - now implemented
             Route::get('timetable-viewer', [TimetableViewerController::class, 'index'])->name('timetable-viewer.index');
@@ -233,5 +302,40 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/unread-count', 'getUnreadCount')->name('unread-count');
             Route::delete('/{id}', 'destroy')->name('destroy');
         });
+    });
+
+    // Student Routes
+    Route::prefix('student')->name('student.')->middleware('usertype:' . UserType::STUDENT->value)->group(function () {
+        Route::get('/dashboard', [StudentDashboardController::class, 'index'])->name('dashboard.index');
+
+        // Homework routes
+        Route::prefix('homework')->name('homework.')->group(function () {
+            Route::get('/', [StudentHomeworkController::class, 'index'])->name('index');
+            Route::get('/{submission}', [StudentHomeworkController::class, 'show'])->name('show');
+            Route::get('/{submission}/results', [StudentHomeworkController::class, 'showResults'])->name('results');
+            Route::post('/{submission}/submit', [StudentHomeworkController::class, 'submit'])->name('submit');
+            Route::post('/{submission}/save-progress', [StudentHomeworkController::class, 'saveProgress'])->name('save-progress');
+        });
+    });
+
+    // Teacher Routes (placeholder for future)
+    Route::prefix('teacher')->name('teacher.')->middleware('usertype:' . UserType::TEACHER->value)->group(function () {
+        Route::get('/dashboard', function () {
+            return redirect()->route('admin.dashboard.index');
+        })->name('dashboard.index');
+    });
+
+    // Parent Routes (placeholder for future)
+    Route::prefix('parent')->name('parent.')->middleware('usertype:' . UserType::PARENT->value)->group(function () {
+        Route::get('/dashboard', function () {
+            return redirect()->route('admin.dashboard.index');
+        })->name('dashboard.index');
+    });
+
+    // Security Routes (placeholder for future)
+    Route::prefix('security')->name('security.')->middleware('usertype:' . UserType::SECURITY->value)->group(function () {
+        Route::get('/dashboard', function () {
+            return redirect()->route('admin.dashboard.index');
+        })->name('dashboard.index');
     });
 });

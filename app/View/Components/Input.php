@@ -10,6 +10,8 @@ class Input extends Component
 
     public $name;
 
+    public $id;
+
     public $type;
 
     public $attr;
@@ -42,10 +44,12 @@ class Input extends Component
         ?array $options = [],
         ?string $accept = null,
         bool $showPreview = false,
-        int $maxSize = 2048
+        int $maxSize = 2048,
+        ?string $id = null
     ) {
         $this->title = $title ?? $placeholder;
         $this->name = $name;
+        $this->id = $id ?? $name;
         $this->type = $type;
         $this->attr = $attr;
         $this->isRequired = $isRequired;

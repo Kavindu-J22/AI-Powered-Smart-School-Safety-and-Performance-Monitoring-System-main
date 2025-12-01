@@ -38,6 +38,9 @@ export default defineConfig({
                 "resources/js/admin/student-table.js",
                 "resources/js/admin/notifications.js",
 
+                // Student JavaScript files
+                "resources/js/student/homework-attempt.js",
+
                 // Component JavaScript files
                 "resources/js/components/notifications.js",
             ],

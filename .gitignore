@@ -42,3 +42,5 @@ ATTENDANCE_QUICK_START.md
 NFC_ATTENDANCE_GUIDE.md
 check_port.sh
 verify_arduino_writer.sh
+
+*.md

@@ -35,4 +35,17 @@ return [
         ],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | AI Homework Management Service
+    |--------------------------------------------------------------------------
+    |
+    | Configuration for the AI-Powered Homework Management Flask API
+    |
+    */
+    'homework_ai' => [
+        'base_url' => env('HOMEWORK_AI_BASE_URL', 'http://localhost:5001'),
+        'timeout' => env('HOMEWORK_AI_TIMEOUT', 30),
+    ],
+
 ];
